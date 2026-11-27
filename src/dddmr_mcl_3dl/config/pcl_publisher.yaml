@@ -15,4 +15,9 @@ pcl_publisher:
     ground_translate_z: 0.0
     map_down_sample: 0.2
     ground_down_sample: 0.3
+    # Opt in per navigation configuration; other map consumers keep raw obstacles.
+    low_obstacle_filter:
+      enabled: false
+    static_outlier_filter:
+      enabled: false
 

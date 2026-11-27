@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
 # Run this script on the X30 workstation desktop. It opens one Terminator
 # window with three panes for localization, navigation, and rosbag playback.
+# Playback starts paused; press Space in the bag pane to play/pause.
 
 BAG_PATH="${1:-/home/ysc/bag_record/2026-10-20-16-14-13.bag}"
 BAG_RATE="${BAG_RATE:-1.0}"
 ROS1_WS="${ROS1_WS:-/home/ysc/x30_ws/uav_localization}"
 ROS2_WS="${ROS2_WS:-/root/dddmr_navigation}"
 NAV_CONTAINER="${NAV_CONTAINER:-dddmr_humble_dev}"
-MAP_PCD="${MAP_PCD:-${ROS2_WS}/maps/x30_dlio/map.pcd}"
-GROUND_PCD="${GROUND_PCD:-${ROS2_WS}/maps/x30_dlio/ground.pcd}"
 
 if [[ -z "${DISPLAY:-}" ]]; then
   echo "ERROR: DISPLAY is not set. Run this script from the workstation desktop." >&2
@@ -41,11 +42,19 @@ fi
 source /opt/ros/noetic/setup.bash
 export ROS_MASTER_URI="${ROS_MASTER_URI:-http://localhost:11311}"
 
+pkill -TERM -f "[r]oslaunch x30_localization_control localization_control.launch" 2>/dev/null || true
+for attempt in {1..40}; do
+  if ! pgrep -f "[l]ocalization_control.py" >/dev/null; then break; fi
+  sleep 0.5
+done
+if pgrep -f "[l]ocalization_control.py" >/dev/null; then echo "ERROR: previous localization controller did not stop." >&2; exit 1; fi
+
 # Remove previous test processes so a restart cannot leave an old action goal,
 # publisher, or /clock source in the ROS graph.
 pkill -INT -f "rosbag play.*${BAG_PATH}" 2>/dev/null || true
 pkill -INT -f "roslaunch ig_loc x30.launch" 2>/dev/null || true
 docker exec -e DDDMR_NAV_WS="$ROS2_WS" "$NAV_CONTAINER" bash -c '
+  pkill -INT -f "[r]os2 launch x30_task_executor navigation_control.launch.py" 2>/dev/null || true
   pkill -INT -f "[r]os2 launch p2p_move_base x30_ig_loc_navigation.launch" 2>/dev/null || true
   for attempt in {1..40}; do
     if ! pgrep -f "$DDDMR_NAV_WS/install/(p2p_move_base|global_planner)/lib/" >/dev/null; then
@@ -73,15 +82,15 @@ fi
 rm -rf "$RUNTIME_DIR"
 mkdir -p "$RUNTIME_DIR"
 
+printf -v loc_control_q '%q' "$script_dir/start_x30_localization_control.sh"
 printf -v ros1_setup_q '%q' "$ROS1_WS/devel/setup.bash"
+printf -v ros1_ws_q '%q' "$ROS1_WS"
 printf -v ros_master_uri_q '%q' "$ROS_MASTER_URI"
 printf -v nav_container_q '%q' "$NAV_CONTAINER"
 printf -v bag_path_q '%q' "$BAG_PATH"
 printf -v bag_rate_q '%q' "$BAG_RATE"
-printf -v p2p_process_q '%q' "^$ROS2_WS/install/p2p_move_base/lib/p2p_move_base/p2p_move_base_node "
+printf -v p2p_process_q '%q' "^$ROS2_WS/install/x30_task_executor/lib/x30_task_executor/navigation_control "
 printf -v ros2_setup_q '%q' "$ROS2_WS/install/setup.bash"
-printf -v map_pcd_q '%q' "$MAP_PCD"
-printf -v ground_pcd_q '%q' "$GROUND_PCD"
 
 cat > "$RUNTIME_DIR/localization.sh" <<EOF
 #!/usr/bin/env bash
@@ -89,18 +98,18 @@ set -o pipefail
 printf '\033]0;X30 localization\007'
 source /opt/ros/noetic/setup.bash
 source $ros1_setup_q
-export ROS_MASTER_URI=$ros_master_uri_q
-echo '[localization] roslaunch ig_loc x30.launch use_rviz:=false'
+export ROS_MASTER_URI=$ros_master_uri_q ROS1_WS=$ros1_ws_q
+echo '[localization] waiting for /dog/need_odom start_loc'
 # The ROS 2 navigation launch already starts RViz. Running the localization
 # RViz at the same time consumes enough CPU/GPU to make the bridged lidar drop
 # frames, so keep only the navigation RViz during this integrated test.
-roslaunch ig_loc x30.launch use_rviz:=false
+bash $loc_control_q
 status=\$?
 echo '[localization] exited with status' \$status
 exit \$status
 EOF
 
-navigation_inner="source /opt/ros/humble/setup.bash && source $ros2_setup_q && export ROS_DOMAIN_ID=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp FASTDDS_BUILTIN_TRANSPORTS=UDPv4 && exec ros2 launch p2p_move_base x30_ig_loc_navigation.launch map_pcd:=$map_pcd_q ground_pcd:=$ground_pcd_q use_sim_time:=true cmd_vel_topic:=/dddmr_cmd_vel_test"
+navigation_inner="source /opt/ros/humble/setup.bash && source $ros2_setup_q && export ROS_DOMAIN_ID=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp FASTDDS_BUILTIN_TRANSPORTS=UDPv4 && exec ros2 launch x30_task_executor navigation_control.launch.py use_sim_time:=true cmd_vel_topic:=/dddmr_cmd_vel_test"
 printf -v navigation_inner_q '%q' "$navigation_inner"
 cat > "$RUNTIME_DIR/navigation.sh" <<EOF
 #!/usr/bin/env bash
@@ -118,17 +127,18 @@ cat > "$RUNTIME_DIR/bag.sh" <<EOF
 set -o pipefail
 printf '\033]0;X30 bag playback\007'
 source /opt/ros/noetic/setup.bash
-export ROS_MASTER_URI=$ros_master_uri_q
-echo '[bag] waiting for /ig_loc_node ...'
-until rosnode ping -c 1 /ig_loc_node >/dev/null 2>&1; do sleep 1; done
-echo '[bag] waiting for the /p2p_move_base process ...'
+export ROS_MASTER_URI=$ros_master_uri_q ROS1_WS=$ros1_ws_q
+echo '[bag] waiting for /x30_localization_control ...'
+until rosnode ping -c 1 /x30_localization_control >/dev/null 2>&1; do sleep 1; done
+echo '[bag] waiting for the navigation controller ...'
 # The action server is created only after perception receives its first TF, so
 # waiting for the action server here would deadlock with bag startup.
 until docker exec $nav_container_q pgrep -f $p2p_process_q >/dev/null; do sleep 1; done
 sleep 2
-echo '[bag] all consumers are ready; playing at rate $BAG_RATE'
+echo '[bag] listener/navigation ready; starting PAUSED (rate $BAG_RATE); send start_loc before playback'
+echo '[bag] click this pane, then press Space to play/pause; Ctrl+C exits'
 echo '[bag] set BAG_RATE=0.5 only when diagnosing compute-load-related scan drops'
-rosbag play --clock --rate $bag_rate_q $bag_path_q
+rosbag play --clock --pause --rate $bag_rate_q $bag_path_q
 status=\$?
 echo '[bag] exited with status' \$status
 exit \$status
@@ -194,6 +204,7 @@ fi
 echo "Opened one Terminator window with three panes."
 echo "Bag:  $BAG_PATH"
 echo "Rate: $BAG_RATE"
+echo 'Bag starts paused. Press Space in the bag pane to play/pause.'
 
 # Opt in to the complete goal/velocity check from the same entry point.
 # The launch above always remaps velocity to /dddmr_cmd_vel_test.
@@ -206,3 +217,5 @@ if [[ "${CHECK_GOAL:-0}" == "1" ]]; then
     exec python3 "$DDDMR_TEST_WS/scripts/check_x30_bag_goal.py"
   '
 fi
+
+echo 'Localization waits for /dog/need_odom start_loc; see docs/x30_localization_control.md.'

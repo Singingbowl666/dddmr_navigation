@@ -1,0 +1,187 @@
+{
+  "success": true,
+  "task": {
+    "desc": "",
+    "edges": [
+      {
+        "dir_mask": 1,
+        "id": "edge_0|+",
+        "max_acc": -1.0,
+        "max_beta": -1.0,
+        "max_omega": -1.0,
+        "max_vel": -1.0,
+        "n1": "A",
+        "n1_pre_actions": [],
+        "n2": "B",
+        "n2_pre_actions": [],
+        "name": "",
+        "rot_dir": 0,
+        "type": 0,
+        "wps": [
+          [
+            0.0,
+            0.0,
+            0.5
+          ],
+          [
+            0.5,
+            0.2,
+            0.5
+          ],
+          [
+            1.0,
+            0.0,
+            0.5
+          ]
+        ],
+        "yaw": 0.0,
+        "yaw_ref": 0
+      },
+      {
+        "dir_mask": 1,
+        "id": "edge_1|+",
+        "max_acc": -1.0,
+        "max_beta": -1.0,
+        "max_omega": -1.0,
+        "max_vel": -1.0,
+        "n1": "B",
+        "n1_pre_actions": [],
+        "n2": "C",
+        "n2_pre_actions": [],
+        "name": "",
+        "rot_dir": 0,
+        "type": 0,
+        "wps": [
+          [
+            1.0,
+            0.0,
+            0.5
+          ],
+          [
+            2.0,
+            0.0,
+            0.5
+          ]
+        ],
+        "yaw": 0.0,
+        "yaw_ref": 0
+      }
+    ],
+    "leaves": [
+      {
+        "id": "A",
+        "name": "Start",
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          0.9961946980917455,
+          0.08715574274765817,
+          0.0,
+          0.0
+        ],
+        "station_id": 0,
+        "take_off_height": 0.5,
+        "yaw": 1.5707963267948963
+      },
+      {
+        "id": "C",
+        "name": "End",
+        "pos": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          0.9961946980917455,
+          0.08715574274765817,
+          0.0,
+          0.0
+        ],
+        "station_id": 1,
+        "take_off_height": 0.5,
+        "yaw": 1.5707963267948963
+      }
+    ],
+    "map_id": "test_map",
+    "nodes": [
+      {
+        "id": "B",
+        "name": "Inspection B",
+        "pos": [
+          1.0,
+          0.0,
+          0.5
+        ],
+        "sub_tasks": [
+          {
+            "actions": [
+              {
+                "cam_pitch_deg": -20.0,
+                "cam_yaw_deg": -10.0,
+                "cam_yaw_ref": 0,
+                "cam_zoom_ratio": 2.5,
+                "max_beta": -1.0,
+                "max_omega": -1.0,
+                "need_wait": true,
+                "rot_dir": 0,
+                "type": 3
+              },
+              {
+                "duration": 2.0,
+                "type": 1
+              },
+              {
+                "note": "",
+                "type": 2
+              },
+              {
+                "cam_pitch_deg": 91.0,
+                "cam_yaw_deg": 361.0,
+                "cam_yaw_ref": 0,
+                "cam_zoom_ratio": 1.0,
+                "max_beta": -1.0,
+                "max_omega": -1.0,
+                "need_wait": false,
+                "rot_dir": 0,
+                "type": 3
+              }
+            ],
+            "id": "inspect_B",
+            "name": "Camera B"
+          }
+        ],
+        "q": [
+          0.6851245437674768,
+          0.17494101728127348,
+          0.035340609509366946,
+          0.7062230818371107
+        ]
+      }
+    ],
+    "seqs": [
+      {
+        "id": "A",
+        "type": 0
+      },
+      {
+        "id": "edge_0|+",
+        "type": 2
+      },
+      {
+        "id": "B",
+        "type": 1
+      },
+      {
+        "id": "edge_1|+",
+        "type": 2
+      },
+      {
+        "id": "C",
+        "type": 0
+      }
+    ]
+  }
+}

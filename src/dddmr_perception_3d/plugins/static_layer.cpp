@@ -153,13 +153,16 @@ void StaticLayer::cbMap(const sensor_msgs::msg::PointCloud2::SharedPtr msg)
   pcl_map_->is_dense = false;
   pcl::removeNaNFromPointCloud(*pcl_map_, *pcl_map_, indices);
 
-  if(shared_data_->static_map_size_!=pcl_map_->points.size()){
+  if(!received_map_ || shared_data_->static_map_size_!=pcl_map_->points.size()){
     new_map_ = true;
     RCLCPP_WARN(node_->get_logger().get_child(name_), "%s receive new \033[1;32mMap\033[0m with size: %lu", name_.c_str(), pcl_map_->points.size());
   }
   shared_data_->static_map_size_ = pcl_map_->points.size();
+  received_map_ = true;
   shared_data_->kdtree_map_.reset(new pcl::KdTreeFLANN<pcl::PointXYZI>());
-  shared_data_->kdtree_map_->setInputCloud(pcl_map_);
+  if(!pcl_map_->empty()){
+    shared_data_->kdtree_map_->setInputCloud(pcl_map_);
+  }
   shared_data_->pcl_map_ = pcl_map_;
 }
 
@@ -289,7 +292,7 @@ void StaticLayer::generateStaticGraph(){
     //@ use map to impose weight on each node
     pointIdxRadiusSearch.clear();
     pointRadiusSquaredDistance.clear();
-    if(shared_data_->kdtree_map_->nearestKSearch(pcl_node, 1, pointIdxRadiusSearch, pointRadiusSquaredDistance)>0){
+    if(!pcl_map_->empty() && shared_data_->kdtree_map_->nearestKSearch(pcl_node, 1, pointIdxRadiusSearch, pointRadiusSquaredDistance)>0){
       double distance_to_obstacle = sqrt(pointRadiusSquaredDistance[0]);
       if(distance_to_obstacle < gbl_utils_->getInscribedRadius())
         dGraph_.setValue(index_cnt, distance_to_obstacle);
@@ -386,7 +389,9 @@ void StaticLayer::radiusSearchConnection(){
       //@ use map to impose weight on each node
       pointIdxRadiusSearch.clear();
       pointRadiusSquaredDistance.clear();
-      shared_data_->kdtree_map_->radiusSearch (pcl_node, static_imposing_radius_, pointIdxRadiusSearch, pointRadiusSquaredDistance);
+      if(!pcl_map_->empty()){
+        shared_data_->kdtree_map_->radiusSearch (pcl_node, static_imposing_radius_, pointIdxRadiusSearch, pointRadiusSquaredDistance);
+      }
       pcl::PointCloud<pcl::PointXYZI>::Ptr pcl_z_axes(new pcl::PointCloud<pcl::PointXYZI>);
       for(auto i_pcl_z_axes=pointIdxRadiusSearch.begin();i_pcl_z_axes!=pointIdxRadiusSearch.end();i_pcl_z_axes++){
         pcl_z_axes->push_back(pcl_map_->points[*i_pcl_z_axes]);

@@ -32,4 +32,5 @@ ros2 launch p2p_move_base x30_ig_loc_navigation.launch \
 bash /home/ysc/jy_cog/drivers/scripts/lidar_driver_stop.sh livox
 bash /home/ysc/jy_cog/drivers/scripts/imu_driver_stop.sh
 
-
+bash scripts/start_x30_task_flow.sh --live --motion --with-ptz
+bash scripts/watch_x30_task_topics.sh --with-ptz --cmd-vel-topic /cmd_vel

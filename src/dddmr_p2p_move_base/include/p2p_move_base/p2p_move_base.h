@@ -79,6 +79,8 @@ class P2PMoveBase : public rclcpp::Node {
     rclcpp::Clock::SharedPtr clock_;
     
     std::string name_;
+    bool allow_goal_roll_pitch_ = false;
+    bool skip_initial_alignment_at_goal_ = false;
     
     std::shared_ptr<tf2_ros::TransformListener> tfl_;
     std::shared_ptr<tf2_ros::Buffer> tf2Buffer_;  ///< @brief Used for transforming point clouds

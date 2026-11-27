@@ -37,6 +37,8 @@ P2PMoveBase::P2PMoveBase(std::string name): Node(name)
 {
   name_ = name;
   clock_ = this->get_clock();
+  allow_goal_roll_pitch_ = this->declare_parameter<bool>("allow_goal_roll_pitch", false);
+  skip_initial_alignment_at_goal_ = this->declare_parameter<bool>("skip_initial_alignment_at_goal", false);
 }
 
 rclcpp_action::GoalResponse P2PMoveBase::handle_goal(
@@ -140,6 +142,12 @@ bool P2PMoveBase::isQuaternionValid(const geometry_msgs::msg::Quaternion& q){
     return false;
   }
 
+  // X30 goals can carry the recorded body's complete map-frame attitude.
+  // Other configurations retain the original planar-goal restriction.
+  if(allow_goal_roll_pitch_){
+    return true;
+  }
+
   //next, we'll normalize the quaternion and check that it transforms the vertical vector correctly
   tf_q.normalize();
 
@@ -230,8 +238,6 @@ void P2PMoveBase::executeCb(const std::shared_ptr<rclcpp_action::ServerGoalHandl
   //@ the rclcpp::Time initial are all done in FSM class
   STATE_->initialParams(LP_->getGlobalPose(), clock_->now());
   STATE_->current_goal_ = move_base_goal->target_pose;
-  GPM_->setGoal(STATE_->current_goal_);
-  GPM_->resume();
 
   while(rclcpp::ok()){
 
@@ -259,6 +265,14 @@ void P2PMoveBase::executeCb(const std::shared_ptr<rclcpp_action::ServerGoalHandl
       RCLCPP_INFO(this->get_logger(), "P2P move base cancelled.");
       publishZeroVelocity();
       GPM_->stop();
+      return;
+    }
+
+    if(skip_initial_alignment_at_goal_ && STATE_->isCurrentDecision("d_initial") &&
+        LP_->isGoalReachedAtStart(STATE_->current_goal_)){
+      RCLCPP_INFO(this->get_logger(), "Already within position tolerance at goal start.");
+      publishZeroVelocity();
+      goal_handle->succeed(result);
       return;
     }
 
@@ -299,6 +313,8 @@ bool P2PMoveBase::executeCycle(const std::shared_ptr<rclcpp_action::ServerGoalHa
 
 
     if(STATE_->isCurrentDecision("d_initial")){
+      GPM_->setGoal(STATE_->current_goal_);
+      GPM_->resume();
       STATE_->setDecision("d_planning");
     }
 

@@ -1,0 +1,177 @@
+{
+  "msgId": "3a46ca86-c366-55a4-9723-a32ab2b27e06",
+  "correlationId": null,
+  "type": "REQUEST",
+  "command": "device.task.issue.route",
+  "timestamp": 0,
+  "protocolVersion": "1.0",
+  "seq": 10001,
+  "data": {
+    "taskId": "demo-task_request_bag",
+    "missionId": "demo-bag-mission",
+    "deviceMapId": "x30_dlio",
+    "start_leaf_id": "bag_start",
+    "end_leaf_id": "bag_end",
+    "task_seqs": [
+      "wait_bag_node_1",
+      "wait_bag_node_2"
+    ],
+    "allow_end_at_start": false,
+    "data": {
+      "desc": "",
+      "edges": [
+        {
+          "dir_mask": 3,
+          "id": "edge_0",
+          "max_acc": -1.0,
+          "max_beta": -1.0,
+          "max_omega": -1.0,
+          "max_vel": -1.0,
+          "n1": "bag_start",
+          "n1_pre_actions": [],
+          "n2": "bag_node_1",
+          "n2_pre_actions": [],
+          "name": "",
+          "rot_dir": 0,
+          "type": 0,
+          "wps": [],
+          "yaw": 0.0,
+          "yaw_ref": 0
+        },
+        {
+          "dir_mask": 3,
+          "id": "edge_1",
+          "max_acc": -1.0,
+          "max_beta": -1.0,
+          "max_omega": -1.0,
+          "max_vel": -1.0,
+          "n1": "bag_node_1",
+          "n1_pre_actions": [],
+          "n2": "bag_node_2",
+          "n2_pre_actions": [],
+          "name": "",
+          "rot_dir": 0,
+          "type": 0,
+          "wps": [],
+          "yaw": 0.0,
+          "yaw_ref": 0
+        },
+        {
+          "dir_mask": 3,
+          "id": "edge_2",
+          "max_acc": -1.0,
+          "max_beta": -1.0,
+          "max_omega": -1.0,
+          "max_vel": -1.0,
+          "n1": "bag_node_2",
+          "n1_pre_actions": [],
+          "n2": "bag_end",
+          "n2_pre_actions": [],
+          "name": "",
+          "rot_dir": 0,
+          "type": 0,
+          "wps": [],
+          "yaw": 0.0,
+          "yaw_ref": 0
+        }
+      ],
+      "leaves": [
+        {
+          "id": "bag_end",
+          "name": "Bag end",
+          "pos": [
+            6.577120668237477,
+            2.2414293167090236,
+            0.0011359242586153422
+          ],
+          "q": [
+            0.6961348748961242,
+            -0.0075042015362114575,
+            -0.0005887454783660674,
+            0.7178715597454903
+          ],
+          "station_id": 1,
+          "take_off_height": 0.5,
+          "yaw": 1.6014825084429363
+        },
+        {
+          "id": "bag_start",
+          "name": "Bag start",
+          "pos": [
+            -0.3022217250235552,
+            0.15805540349933903,
+            -0.0746663333974753
+          ],
+          "q": [
+            0.9993022039723162,
+            -0.0032156293826677376,
+            -0.007086787957249533,
+            -0.03653138787664491
+          ],
+          "station_id": 0,
+          "take_off_height": 0.5,
+          "yaw": -0.07303870276958585
+        }
+      ],
+      "map_id": "x30_dlio",
+      "nodes": [
+        {
+          "id": "bag_node_1",
+          "name": "Bag node 1",
+          "pos": [
+            1.390661316343526,
+            0.11073779109834764,
+            -0.03262898836407491
+          ],
+          "sub_tasks": [
+            {
+              "id": "wait_bag_node_1",
+              "name": "No PTZ test wait",
+              "actions": [
+                {
+                  "type": 1,
+                  "duration": 0.1
+                }
+              ]
+            }
+          ],
+          "q": [
+            0.9999263850589422,
+            0.0,
+            0.0,
+            0.012133608818326562
+          ]
+        },
+        {
+          "id": "bag_node_2",
+          "name": "Bag node 2",
+          "pos": [
+            4.1817692833879505,
+            0.2921525789229519,
+            0.007433814617189321
+          ],
+          "sub_tasks": [
+            {
+              "id": "wait_bag_node_2",
+              "name": "No PTZ test wait",
+              "actions": [
+                {
+                  "type": 1,
+                  "duration": 0.1
+                }
+              ]
+            }
+          ],
+          "q": [
+            0.9953506300822862,
+            0.0,
+            0.0,
+            0.0963178238686688
+          ]
+        }
+      ]
+    }
+  },
+  "error": null,
+  "ext": {}
+}

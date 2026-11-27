@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
 # Run on the X30 workstation desktop with the lidar/IMU drivers already running.
 # One Terminator window contains localization and navigation; only navigation
 # starts RViz, using exactly the same launch/configuration as the bag test.
@@ -15,13 +17,14 @@ case "${1:-}" in
     cat <<'EOF'
 Usage: bash scripts/start_x30_ig_loc_navigation.sh [--prepare-only]
 
-Start ig_loc localization and DDDMR navigation using live driver data.
+Start the localization listener and DDDMR navigation using live driver data.
+Localization waits for /dog/need_odom start_loc.
 No drivers, rosbag playback, or automatic goals are started.
 Default velocity output: /cmd_vel
 To observe velocities without sending them to /cmd_vel:
   CMD_VEL_TOPIC=/dddmr_cmd_vel_test bash scripts/start_x30_ig_loc_navigation.sh
 
-Environment overrides: ROS1_WS, ROS2_WS, NAV_CONTAINER, MAP_PCD, GROUND_PCD,
+Environment overrides: ROS1_WS, ROS2_WS, NAV_CONTAINER,
 ROS_MASTER_URI, CMD_VEL_TOPIC, PUBLISH_BASE_TO_LIDAR (default false).
 EOF
     exit 0 ;;
@@ -32,8 +35,6 @@ esac
 ROS1_WS="${ROS1_WS:-/home/ysc/x30_ws/uav_localization}"
 ROS2_WS="${ROS2_WS:-/root/dddmr_navigation}"
 NAV_CONTAINER="${NAV_CONTAINER:-dddmr_humble_dev}"
-MAP_PCD="${MAP_PCD:-${ROS2_WS}/maps/x30_dlio/map.pcd}"
-GROUND_PCD="${GROUND_PCD:-${ROS2_WS}/maps/x30_dlio/ground.pcd}"
 CMD_VEL_TOPIC="${CMD_VEL_TOPIC:-/cmd_vel}"
 PUBLISH_BASE_TO_LIDAR="${PUBLISH_BASE_TO_LIDAR:-false}"
 export ROS_MASTER_URI="${ROS_MASTER_URI:-http://localhost:11311}"
@@ -47,9 +48,8 @@ docker inspect "$NAV_CONTAINER" >/dev/null 2>&1 || { echo "ERROR: container not 
 if [[ "$(docker inspect --format '{{.State.Running}}' "$NAV_CONTAINER")" != true ]]; then
   docker start "$NAV_CONTAINER" >/dev/null
 fi
-docker exec -e DDDMR_LIVE_WS="$ROS2_WS" -e DDDMR_LIVE_MAP="$MAP_PCD" \
-  -e DDDMR_LIVE_GROUND="$GROUND_PCD" "$NAV_CONTAINER" bash -c '
-    for path in "$DDDMR_LIVE_WS/install/setup.bash" "$DDDMR_LIVE_MAP" "$DDDMR_LIVE_GROUND"; do
+docker exec -e DDDMR_LIVE_WS="$ROS2_WS" "$NAV_CONTAINER" bash -c '
+    for path in "$DDDMR_LIVE_WS/install/setup.bash" "$DDDMR_LIVE_WS/install/x30_task_executor/share/x30_task_executor/launch/navigation_control.launch.py"; do
       [[ -r "$path" ]] || { echo "ERROR: missing container file: $path" >&2; exit 1; }
     done
   '
@@ -66,9 +66,16 @@ if "$prepare_only"; then
   RUNTIME_DIR="$(mktemp -d /tmp/dddmr_x30_live_prepare.XXXXXX)"
 else
   # Stop only the old localization/navigation launches, preserving drivers.
+  pkill -TERM -f "[r]oslaunch x30_localization_control localization_control.launch" 2>/dev/null || true
+  for attempt in {1..40}; do
+    if ! pgrep -f "[l]ocalization_control.py" >/dev/null; then break; fi
+    sleep 0.5
+  done
+  if pgrep -f "[l]ocalization_control.py" >/dev/null; then echo "ERROR: previous localization controller did not stop." >&2; exit 1; fi
   pkill -INT -f '[r]oslaunch ig_loc x30.launch' 2>/dev/null || true
   docker exec -e DDDMR_LIVE_WS="$ROS2_WS" "$NAV_CONTAINER" bash -c '
-    pkill -INT -f "[r]os2 launch p2p_move_base x30_ig_loc_navigation.launch" 2>/dev/null || true
+    pkill -INT -f "[r]os2 launch x30_task_executor navigation_control.launch.py" 2>/dev/null || true
+  pkill -INT -f "[r]os2 launch p2p_move_base x30_ig_loc_navigation.launch" 2>/dev/null || true
     for attempt in {1..40}; do
       if ! pgrep -f "$DDDMR_LIVE_WS/install/(p2p_move_base|global_planner)/lib/" >/dev/null; then exit 0; fi
       sleep 0.5
@@ -96,12 +103,12 @@ else
 fi
 mkdir -p "$RUNTIME_DIR"
 
+printf -v loc_control_q '%q' "$script_dir/start_x30_localization_control.sh"
 printf -v ros1_setup_q '%q' "$ROS1_WS/devel/setup.bash"
+printf -v ros1_ws_q '%q' "$ROS1_WS"
 printf -v ros_master_uri_q '%q' "$ROS_MASTER_URI"
 printf -v nav_container_q '%q' "$NAV_CONTAINER"
 printf -v ros2_setup_q '%q' "$ROS2_WS/install/setup.bash"
-printf -v map_pcd_q '%q' "$MAP_PCD"
-printf -v ground_pcd_q '%q' "$GROUND_PCD"
 printf -v cmd_vel_topic_q '%q' "$CMD_VEL_TOPIC"
 printf -v publish_tf_q '%q' "$PUBLISH_BASE_TO_LIDAR"
 
@@ -111,12 +118,12 @@ set -eo pipefail
 printf '\033]0;X30 live localization\007'
 source /opt/ros/noetic/setup.bash
 source $ros1_setup_q
-export ROS_MASTER_URI=$ros_master_uri_q
+export ROS_MASTER_URI=$ros_master_uri_q ROS1_WS=$ros1_ws_q
 echo '[localization] live /lidar_points and /imu/data; use_sim_time=false'
-exec roslaunch ig_loc x30.launch use_rviz:=false
+exec bash $loc_control_q
 EOF
 
-navigation_inner="source /opt/ros/humble/setup.bash && source $ros2_setup_q && export ROS_DOMAIN_ID=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp FASTDDS_BUILTIN_TRANSPORTS=UDPv4 && exec ros2 launch p2p_move_base x30_ig_loc_navigation.launch map_pcd:=$map_pcd_q ground_pcd:=$ground_pcd_q use_sim_time:=false cmd_vel_topic:=$cmd_vel_topic_q publish_base_to_lidar:=$publish_tf_q"
+navigation_inner="source /opt/ros/humble/setup.bash && source $ros2_setup_q && export ROS_DOMAIN_ID=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp FASTDDS_BUILTIN_TRANSPORTS=UDPv4 && exec ros2 launch x30_task_executor navigation_control.launch.py use_sim_time:=false cmd_vel_topic:=$cmd_vel_topic_q publish_base_to_lidar:=$publish_tf_q"
 printf -v navigation_inner_q '%q' "$navigation_inner"
 cat > "$RUNTIME_DIR/navigation.sh" <<EOF
 #!/usr/bin/env bash
@@ -184,3 +191,5 @@ fi
 echo 'Opened one Terminator window with two panes: localization and navigation.'
 echo "Velocity output: $CMD_VEL_TOPIC"
 echo 'Using live driver data and real time; send goals manually in the existing navigation RViz.'
+
+echo 'Localization waits for /dog/need_odom start_loc; see docs/x30_localization_control.md.'

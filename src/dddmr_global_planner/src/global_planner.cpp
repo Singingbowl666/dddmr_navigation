@@ -215,7 +215,7 @@ void GlobalPlanner::cbClickedPoint(const geometry_msgs::msg::PointStamped::Share
   }
   
   std::unique_lock<std::mutex> lock(protect_kdtree_ground_);
-  unsigned int start_id, goal_id;
+  unsigned int start_id = 0, goal_id = 0;
   std::vector<unsigned int> path;
   std::vector<unsigned int> smoothed_path;
   std::vector<unsigned int> smoothed_path_2nd;
@@ -404,6 +404,15 @@ void GlobalPlanner::getROSPath(std::vector<unsigned int>& path_id, nav_msgs::msg
 bool GlobalPlanner::getStartGoalID(const geometry_msgs::msg::PoseStamped& start, const geometry_msgs::msg::PoseStamped& goal,
                                     unsigned int& start_id, unsigned int& goal_id){
 
+  // Static-layer readiness precedes the timer that copies its KD-tree and
+  // constructs A*. Early action goals must wait for that second stage too.
+  if(!graph_ready_ || pcl_ground_->empty() || !kdtree_ground_->getInputCloud() ||
+      (!use_pre_graph_ && !a_star_planner_) || (use_pre_graph_ && !a_star_planner_pre_graph_)){
+    RCLCPP_WARN_THROTTLE(this->get_logger(), *clock_, 2000,
+      "Waiting for global planner ground graph initialization");
+    return false;
+  }
+
   //@Get goal ID
   std::vector<int> pointIdxRadiusSearch_goal;
   std::vector<float> pointRadiusSquaredDistance_goal;
@@ -551,7 +560,7 @@ void GlobalPlanner::makePlan(const std::shared_ptr<rclcpp_action::ServerGoalHand
 nav_msgs::msg::Path GlobalPlanner::makeROSPlan(const geometry_msgs::msg::PoseStamped& start, const geometry_msgs::msg::PoseStamped& goal){
   
   std::unique_lock<std::mutex> lock(protect_kdtree_ground_);
-  unsigned int start_id, goal_id;
+  unsigned int start_id = 0, goal_id = 0;
   std::vector<unsigned int> path;
   std::vector<unsigned int> smoothed_path;
   std::vector<unsigned int> smoothed_path_2nd;

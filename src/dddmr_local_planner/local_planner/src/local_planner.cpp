@@ -341,11 +341,30 @@ bool Local_Planner::isGoalReached(){
   if(global_plan_.empty()){
     return false;
   }
-  geometry_msgs::msg::PoseStamped final_pose;
-  final_pose = global_plan_.back();
-  double dx = trans_gbl2b_.transform.translation.x - final_pose.pose.position.x;
-  double dy = trans_gbl2b_.transform.translation.y - final_pose.pose.position.y;
-  double dz = trans_gbl2b_.transform.translation.z - final_pose.pose.position.z;
+  return isWithinGoalTolerance(global_plan_.back().pose.position, trans_gbl2b_.transform.translation);
+}
+
+bool Local_Planner::isGoalReachedAtStart(const geometry_msgs::msg::PoseStamped& goal) const{
+  if(goal.header.frame_id != perception_3d_ros_->getGlobalUtils()->getGblFrame()){
+    return false;
+  }
+  try{
+    const auto pose = tf2Buffer_->lookupTransform(goal.header.frame_id, robot_frame_, tf2::TimePointZero);
+    const rclcpp::Time stamp(pose.header.stamp, clock_->get_clock_type());
+    const auto age = clock_->now() - stamp;
+    return stamp.nanoseconds() > 0 && age.nanoseconds() >= 0 && age.seconds() <= 1.0 &&
+      isWithinGoalTolerance(goal.pose.position, pose.transform.translation);
+  }
+  catch(const tf2::TransformException&){
+    return false;
+  }
+}
+
+bool Local_Planner::isWithinGoalTolerance(const geometry_msgs::msg::Point& goal,
+                                          const geometry_msgs::msg::Vector3& position) const{
+  const double dx = position.x - goal.x;
+  const double dy = position.y - goal.y;
+  const double dz = position.z - goal.z;
   // In ground-goal mode, normal body clearance must not count as position
   // error. Keep a vertical bound so a goal on another level does not count
   // as reached just because its XY coordinates match.

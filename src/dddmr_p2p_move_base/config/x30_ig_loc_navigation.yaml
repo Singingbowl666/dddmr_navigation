@@ -2,13 +2,50 @@
 # ig_loc/ros1_bridge provides localization TF. X30 /leg_odom provides
 # body-frame velocity feedback independently of the localization pose.
 
+pcl_publisher:
+  ros__parameters:
+    # Filter obstacle regions before downsampling; publish through /mapcloud.
+    # Tall regions retain their bottom points. No filtered PCD is written.
+    low_obstacle_filter:
+      enabled: true
+      max_height: 0.20
+      # Retain regions within 2 cm of the height threshold.
+      height_margin: 0.02
+      ground_tolerance: 0.03
+      ground_search_radius: 0.45
+      ground_height_band: 0.20
+      # Fit support tolerance for the existing CSF ground map's 5-7 cm scatter.
+      ground_fit_tolerance: 0.10
+      max_ground_slope: 1.0
+      cluster_tolerance: 0.25
+      column_size: 0.10
+      # Bridge scan gaps within an obstacle, without associating distant ceilings.
+      max_vertical_gap: 0.60
+      min_ground_points: 6
+      # The saved map contains isolated low samples. Reliable ground and the
+      # region's full height determine removal even for a single map sample.
+      min_cluster_points: 1
+    # Remove disconnected sparse speckles after height filtering. Count distinct
+    # 5 cm voxels, while protecting thin structures with vertical support.
+    static_outlier_filter:
+      enabled: true
+      voxel_size: 0.05
+      cluster_tolerance: 0.25
+      min_cluster_voxels: 5
+      vertical_support_radius: 0.12
+      vertical_support_span: 0.25
+      vertical_support_max_gap: 0.60
+
 p2p_move_base:
   ros__parameters:
+    # Task nodes carry full body q; accept tilt while checking finite/nonzero q.
+    allow_goal_roll_pitch: true
+    skip_initial_alignment_at_goal: true
     controller_frequency: 10.0
     planner_patience: 10.0
     oscillation_distance: 5.0
     oscillation_angle: 1.0
-    oscillation_patience: 15.0
+    oscillation_patience: 120.0
     controller_patience: 10.0
     no_plan_retry_num: 10
     waiting_patience: 10.0   # waiting time if there is no path to goal

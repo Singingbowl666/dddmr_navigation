@@ -1,0 +1,55 @@
+x30_task_executor:
+  ros__parameters:
+    task_file: ""
+    auto_start: true
+    dry_run: false
+    expected_map_id: ""
+    require_map_session: true
+    # Restart localization/navigation from the task's start leaf before self-check.
+    restart_on_task_plan: true
+    map_restart_timeout: 120.0
+    # Planner consumes task_req; executor receives task_plan, then waits for task_exec.
+    backend_enabled: false
+    planned_task_topic: /dog/task_plan
+    task_feedback_topic: /dog/task_req_fdb
+    task_execute_topic: /dog/task_exec
+    unfinished_task_topic: /dog/unfinished_task_req
+    capture_query_topic: /dog/continue_exec_query
+    # node_id, node_name, sub_task_id, sub_task_name
+    capture_id_source: sub_task_id
+    selfcheck_timeout: 15.0
+    odometry_topic: /odom
+    odometry_timeout: 2.0
+    ptz_status_topic: /dog/ptz_status
+    ptz_status_timeout: 3.0
+    task_snapshot_dir: /tmp/x30_task_executor_tasks
+    task_logging_enabled: true
+    task_log_timeout: 15.0
+    global_frame: map
+    base_frame: base_link
+    ground_topic: /mapground
+    navigation_action: /p2p_move_base
+    status_topic: /task_executor/status
+    preview_topic: /task_executor/preview
+    continue_topic: /task_executor/continue
+    dog_continue_topic: /dog/continue_exec
+    dog_status_topic: /dog/task_status
+    ptz_command_topic: /dog/ptz_cmd
+    ptz_result_topic: /dog/ptz_result
+    # Match the approximate recorded body/base height above the ground.
+    body_height: 0.5
+    # Maximum XY snap and deviation from source_z - body_height.
+    ground_radius: 0.6
+    ground_max_height_error: 0.75
+    ground_max_above_source: 0.1
+    ground_height_weight: 1.0
+    ground_timeout: 15.0
+    navigation_timeout: 180.0
+    ptz_timeout: 35.0
+    signal_timeout: 0.0  # 0: wait until matching continue signal or cancellation
+    cancel_timeout: 3.0
+    # Must match task_gen_ws/src/x30_task_gen/config/data_gen.yaml.
+    ptz_pan_zero_deg: 0.0
+    ptz_pan_sign: 1.0
+    ptz_tilt_sign: 1.0
+    ptz_default_zoom: 1.0

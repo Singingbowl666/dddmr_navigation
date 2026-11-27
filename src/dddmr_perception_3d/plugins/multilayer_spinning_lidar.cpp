@@ -667,7 +667,7 @@ void MultiLayerSpinningLidar::selfMark(){
     size_t hit=0;
     id.clear();
     sqdist.clear();
-    if(segmentation_ignore_ratio_<=0.999){
+    if(segmentation_ignore_ratio_<=0.999 && !shared_data_->pcl_map_->empty()){
       for(auto a_pt=cloud_cluster->points.begin();a_pt!=cloud_cluster->points.end();a_pt++){
         if(shared_data_->kdtree_map_->radiusSearch(centroid, 0.1, id, sqdist, 1)){
           hit++;

@@ -77,6 +77,7 @@ class Local_Planner : public rclcpp::Node {
       std::shared_ptr<trajectory_generators::TrajectoryGeneratorSharedData> traj_shared_data_;
       
       bool isGoalReached();
+      bool isGoalReachedAtStart(const geometry_msgs::msg::PoseStamped& goal) const;
       
       bool isInitialHeadingAligned();
       bool isGoalHeadingAligned();
@@ -89,6 +90,9 @@ class Local_Planner : public rclcpp::Node {
       
     private: 
       
+      bool isWithinGoalTolerance(const geometry_msgs::msg::Point& goal,
+                                 const geometry_msgs::msg::Vector3& position) const;
+
       rclcpp::Clock::SharedPtr clock_;
 
       rclcpp::CallbackGroup::SharedPtr cbs_group_;

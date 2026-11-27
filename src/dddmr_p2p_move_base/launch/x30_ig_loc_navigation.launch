@@ -3,6 +3,9 @@
   <arg name="map_pcd" default="$(find-pkg-share global_planner)/data/map.pcd" />
   <arg name="ground_pcd" default="$(find-pkg-share global_planner)/data/ground.pcd" />
   <arg name="use_sim_time" default="false" />
+  <arg name="map_id" default="" />
+  <arg name="map_session_id" default="" />
+  <arg name="start_rviz" default="true" />
   <!-- Keep initial tests disconnected from the robot motion controller. -->
   <arg name="cmd_vel_topic" default="/dddmr_cmd_vel_test" />
   <!-- Live drivers normally publish this TF; bag playback needs a fallback. -->
@@ -23,8 +26,11 @@
   <!-- Static navigation map. Both files must use the ig_loc map frame. -->
   <node pkg="mcl_3dl" exec="pcl_publisher" output="screen" respawn="false">
     <param from="$(find-pkg-share mcl_3dl)/config/pcl_publisher.yaml" />
+    <param from="$(find-pkg-share p2p_move_base)/config/x30_ig_loc_navigation.yaml" />
     <param name="map_dir" value="$(var map_pcd)" />
     <param name="ground_dir" value="$(var ground_pcd)" />
+    <param name="map_id" value="$(var map_id)" type="str" />
+    <param name="map_session_id" value="$(var map_session_id)" type="str" />
     <param name="global_frame" value="map" />
     <param name="use_sim_time" value="$(var use_sim_time)" />
   </node>
@@ -44,7 +50,7 @@
 
   <node pkg="p2p_move_base" exec="clicked2goal.py" name="clicked2goal" output="screen" respawn="false" />
 
-  <node pkg="rviz2" exec="rviz2" name="rviz2" output="screen"
+  <node if="$(var start_rviz)" pkg="rviz2" exec="rviz2" name="rviz2" output="screen"
         args="-d $(find-pkg-share p2p_move_base)/rviz/p2p_move_base_localization.rviz">
     <param name="use_sim_time" value="$(var use_sim_time)" />
   </node>

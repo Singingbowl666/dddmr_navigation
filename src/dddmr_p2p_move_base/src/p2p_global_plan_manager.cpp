@@ -31,7 +31,7 @@
 #include <p2p_move_base/p2p_global_plan_manager.h>
 namespace p2p_move_base
 {
-P2PGlobalPlanManager::P2PGlobalPlanManager(std::string name) : Node(name), name_(name), got_first_goal_(false){
+P2PGlobalPlanManager::P2PGlobalPlanManager(std::string name) : Node(name), name_(name), is_planning_(false), got_first_goal_(false){
   clock_ = this->get_clock();
 }
 
@@ -115,6 +115,15 @@ void P2PGlobalPlanManager::queryThread(){
   if(!got_first_goal_)
     return;
 
+  // The move-base server can become available before the global planner.
+  // Sending before discovery can leave the request pending indefinitely and
+  // keep is_planning_ true, preventing every subsequent planning attempt.
+  if(!global_planner_client_ptr_->action_server_is_ready()){
+    RCLCPP_WARN_THROTTLE(this->get_logger(), *clock_, 2000,
+      "Waiting for global planner action server: %s", global_planner_action_name_.c_str());
+    return;
+  }
+
   auto goal_msg = dddmr_sys_core::action::GetPlan::Goal();
   goal_msg.goal = goal_;
   goal_msg.activate_threading = true;
@@ -127,13 +136,21 @@ void P2PGlobalPlanManager::queryThread(){
     std::bind(&P2PGlobalPlanManager::global_planner_client_result_callback, this, std::placeholders::_1);
   
   is_planning_ = true;
-  global_planner_client_ptr_->async_send_goal(goal_msg, send_goal_options);
+  try{
+    global_planner_client_ptr_->async_send_goal(goal_msg, send_goal_options);
+  }
+  catch(const std::exception & error){
+    is_planning_ = false;
+    RCLCPP_ERROR(this->get_logger(), "Failed to request global plan: %s", error.what());
+  }
 
 }
 
 void P2PGlobalPlanManager::global_planner_client_goal_response_callback(const rclcpp_action::ClientGoalHandle<dddmr_sys_core::action::GetPlan>::SharedPtr & goal_handle)
 {
   if (!goal_handle) {
+    std::unique_lock<std::mutex> lock(access_);
+    is_planning_ = false;
     if(global_plan_query_frequency_>2)
       RCLCPP_ERROR_THROTTLE(this->get_logger(), *clock_, 5000, "Goal was rejected by: %s", global_planner_action_name_.c_str());
     else
@@ -148,6 +165,7 @@ void P2PGlobalPlanManager::global_planner_client_goal_response_callback(const rc
 
 void P2PGlobalPlanManager::global_planner_client_result_callback(const rclcpp_action::ClientGoalHandle<dddmr_sys_core::action::GetPlan>::WrappedResult & result)
 {
+  std::unique_lock<std::mutex> lock(access_);
   switch (result.code) {
     case rclcpp_action::ResultCode::SUCCEEDED:
       //RCLCPP_INFO(this->get_logger(), "Global Planner ---> %s: Global plan is found", global_planner_action_name_.c_str());

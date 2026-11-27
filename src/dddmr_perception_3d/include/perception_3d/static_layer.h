@@ -101,6 +101,7 @@ class StaticLayer: public Sensor{
     pcl::PointCloud<pcl::PointXYZI>::Ptr pcl_ground_;
 
     bool new_map_, new_ground_;
+    bool received_map_ = false;
     rclcpp::CallbackGroup::SharedPtr cbs_group_;
     bool is_local_planner_;
 
